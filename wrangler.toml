@@ -1,0 +1,7 @@
+name = "luffy-cheat-api"
+main = "index.js"
+compatibility_date = "2024-12-01"
+
+[[kv_namespaces]]
+binding = "CHEATS"
+id = "188d009bb3774beba5a1639728ead03a"
