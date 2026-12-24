@@ -32,6 +32,7 @@ export default {
       const session = token ? await env.CHEATS.get(`session:${token}`, 'json') : null;
       if (!session) return json({ ok: false, message: 'UNAUTHORIZED' }, 401);
       await env.CHEATS.put(`code:${code}`, JSON.stringify({ cheats, createdBy: session.username, createdAt: Date.now(), reusable: true }));
+      await appendLog(env, 'issues', { code, cheats, user: session.username, deviceId, at: Date.now() });
       return json({ ok: true, code });
     }
     if (url.pathname === '/redeem' && request.method === 'POST') {
@@ -42,12 +43,21 @@ export default {
       const existing = (await env.CHEATS.get(grantKey, 'json')) || { cheats: [] };
       const merged = Array.from(new Set([...existing.cheats, ...rec.cheats]));
       await env.CHEATS.put(grantKey, JSON.stringify({ cheats: merged }));
+      await appendLog(env, 'redeems', { code, deviceId, cheats: rec.cheats, at: Date.now() });
       return json({ ok: true, message: 'CODE ACCEPTED', cheats: rec.cheats });
     }
     if (url.pathname === '/grant' && request.method === 'GET') {
       const deviceId = url.searchParams.get('deviceId');
       const grant = (await env.CHEATS.get(`grant:${deviceId}`, 'json')) || { cheats: [] };
       return json({ ok: true, cheats: grant.cheats });
+    }
+    if (url.pathname === '/logs' && request.method === 'GET') {
+      const token = url.searchParams.get('token');
+      const session = token ? await env.CHEATS.get(`session:${token}`, 'json') : null;
+      if (!session) return json({ ok: false, message: 'UNAUTHORIZED' }, 401);
+      const issues = (await env.CHEATS.get('log:issues', 'json')) || [];
+      const redeems = (await env.CHEATS.get('log:redeems', 'json')) || [];
+      return json({ ok: true, issues, redeems });
     }
     return new Response('Not found', { status: 404 });
   },
@@ -59,6 +69,14 @@ function sha256(s) {
     Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join(''),
   );
 }
+async function appendLog(env, kind, entry) {
+  const key = `log:${kind}`;
+  const list = (await env.CHEATS.get(key, 'json')) || [];
+  list.unshift(entry);
+  if (list.length > 200) list.length = 200;
+  await env.CHEATS.put(key, JSON.stringify(list));
+}
+
 function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
