@@ -35,6 +35,7 @@ export default {
       return json({ ok: true, code });
     }
     if (url.pathname === '/redeem' && request.method === 'POST') {
+      const { code, deviceId } = await request.json();
       const rec = await env.CHEATS.get(`code:${code}`, 'json');
       if (!rec) return json({ ok: false, message: 'INVALID CODE' }, 400);
       const grantKey = `grant:${deviceId}`;
